@@ -1,4 +1,9 @@
-import { ACTIVE_SESSION_KEY, IDLE_TIMEOUT_SECONDS, TRACKING_ALARM_NAME } from '../shared/constants.js';
+import {
+  ACTIVE_SESSION_KEY,
+  IDLE_TIMEOUT_SECONDS,
+  MAX_TRACKING_GAP_MS,
+  TRACKING_ALARM_NAME
+} from '../shared/constants.js';
 import { addTimeEntry, getMeta, removeMeta, setMeta } from '../shared/storage.js';
 import { getPageIdentity, isTrackableUrl } from '../shared/url.js';
 import { enforceLimitForTab, notifyExceededLimitsForDomain } from './limits.js';
@@ -36,7 +41,7 @@ export async function reconcileTracking(reason = 'event') {
   await refreshRuntimeState();
 
   const currentTab = await getActiveTrackableTab();
-  const currentSession = await getMeta(ACTIVE_SESSION_KEY);
+  let currentSession = await getMeta(ACTIVE_SESSION_KEY);
   const canTrack = idleState === 'active' && focusedWindowId !== chrome.windows.WINDOW_ID_NONE;
 
   if (!canTrack || !currentTab) {
@@ -56,29 +61,26 @@ export async function reconcileTracking(reason = 'event') {
     return;
   }
 
-  const sameSession = currentSession
-    && currentSession.tabId === currentTab.id
-    && currentSession.url === identity.url;
+  const now = Date.now();
+  if (isSessionStale(currentSession, now)) {
+    await stopTracking('stale-session', now);
+    currentSession = null;
+  }
+
+  const sameSession = isSameSession(currentSession, currentTab.id, identity.url);
 
   if (sameSession) {
     await setMeta(ACTIVE_SESSION_KEY, {
       ...currentSession,
       title: identity.title,
+      lastSeenAt: now,
       reason
     });
     return;
   }
 
   await stopTracking(reason);
-  await setMeta(ACTIVE_SESSION_KEY, {
-    tabId: currentTab.id,
-    windowId: currentTab.windowId,
-    url: identity.url,
-    domain: identity.domain,
-    title: identity.title,
-    startedAt: Date.now(),
-    reason
-  });
+  await setMeta(ACTIVE_SESSION_KEY, createSession(currentTab, identity, reason, now));
 }
 
 export async function commitTrackingTick() {
@@ -87,6 +89,13 @@ export async function commitTrackingTick() {
   const currentSession = await getMeta(ACTIVE_SESSION_KEY);
   if (!currentSession) {
     await reconcileTracking('tick-without-session');
+    return;
+  }
+
+  const now = Date.now();
+  if (isSessionStale(currentSession, now)) {
+    await stopTracking('stale-tick', now);
+    await reconcileTracking('stale-tick-restart');
     return;
   }
 
@@ -110,12 +119,13 @@ export async function commitTrackingTick() {
   await commitSession({
     ...currentSession,
     title: identity.title
-  }, Date.now());
+  }, now);
 
   await setMeta(ACTIVE_SESSION_KEY, {
     ...currentSession,
     title: identity.title,
-    startedAt: Date.now(),
+    startedAt: now,
+    lastSeenAt: now,
     reason: 'tick'
   });
 
@@ -125,13 +135,13 @@ export async function commitTrackingTick() {
   }
 }
 
-export async function stopTracking(reason = 'stop') {
+export async function stopTracking(reason = 'stop', endedAt = Date.now()) {
   const currentSession = await getMeta(ACTIVE_SESSION_KEY);
   if (!currentSession) {
     return;
   }
 
-  await commitSession(currentSession, Date.now());
+  await commitSession(currentSession, endedAt);
   await removeMeta(ACTIVE_SESSION_KEY);
 }
 
@@ -214,21 +224,27 @@ export async function handlePageSignal(tabFromSender, reason = 'page-signal', { 
     return;
   }
 
-  const currentSession = await getMeta(ACTIVE_SESSION_KEY);
-  const sameSession = currentSession
-    && currentSession.tabId === tab.id
-    && currentSession.url === identity.url;
+  let currentSession = await getMeta(ACTIVE_SESSION_KEY);
+  const now = Date.now();
+
+  if (isSessionStale(currentSession, now)) {
+    await stopTracking('stale-page-signal', now);
+    currentSession = null;
+  }
+
+  const sameSession = isSameSession(currentSession, tab.id, identity.url);
 
   if (sameSession && commit) {
     await commitSession({
       ...currentSession,
       title: identity.title
-    }, Date.now());
+    }, now);
 
     await setMeta(ACTIVE_SESSION_KEY, {
       ...currentSession,
       title: identity.title,
-      startedAt: Date.now(),
+      startedAt: now,
+      lastSeenAt: now,
       reason
     });
 
@@ -243,21 +259,14 @@ export async function handlePageSignal(tabFromSender, reason = 'page-signal', { 
     await setMeta(ACTIVE_SESSION_KEY, {
       ...currentSession,
       title: identity.title,
+      lastSeenAt: now,
       reason
     });
     return;
   }
 
   await stopTracking(reason);
-  await setMeta(ACTIVE_SESSION_KEY, {
-    tabId: tab.id,
-    windowId: tab.windowId,
-    url: identity.url,
-    domain: identity.domain,
-    title: identity.title,
-    startedAt: Date.now(),
-    reason
-  });
+  await setMeta(ACTIVE_SESSION_KEY, createSession(tab, identity, reason, now));
 }
 
 export async function handleNavigation(tabId, url) {
@@ -275,7 +284,9 @@ async function commitSession(session, endedAt) {
   }
 
   const startedAt = Number(session.startedAt);
-  if (endedAt <= startedAt) {
+  const safeEndedAt = getSafeSessionEnd(session, endedAt);
+
+  if (safeEndedAt <= startedAt) {
     return;
   }
 
@@ -284,10 +295,52 @@ async function commitSession(session, endedAt) {
     domain: session.domain,
     title: session.title,
     startedAt,
-    endedAt
+    endedAt: safeEndedAt
   });
 
   await notifyExceededLimitsForDomain(session.domain);
+}
+
+function createSession(tab, identity, reason, now = Date.now()) {
+  return {
+    tabId: tab.id,
+    windowId: tab.windowId,
+    url: identity.url,
+    domain: identity.domain,
+    title: identity.title,
+    startedAt: now,
+    lastSeenAt: now,
+    reason
+  };
+}
+
+function isSameSession(session, tabId, url) {
+  return Boolean(session && session.tabId === tabId && session.url === url);
+}
+
+function isSessionStale(session, now = Date.now()) {
+  if (!session?.startedAt) {
+    return false;
+  }
+
+  const lastSeenAt = Number(session.lastSeenAt || session.startedAt);
+  return Number.isFinite(lastSeenAt) && now - lastSeenAt > MAX_TRACKING_GAP_MS;
+}
+
+function getSafeSessionEnd(session, endedAt) {
+  const startedAt = Number(session.startedAt);
+  const requestedEnd = Number(endedAt);
+  const lastSeenAt = Number(session.lastSeenAt || startedAt);
+
+  if (!Number.isFinite(startedAt) || !Number.isFinite(requestedEnd)) {
+    return startedAt;
+  }
+
+  if (Number.isFinite(lastSeenAt) && requestedEnd - lastSeenAt > MAX_TRACKING_GAP_MS) {
+    return Math.max(startedAt, lastSeenAt);
+  }
+
+  return requestedEnd;
 }
 
 async function getActiveTrackableTab() {

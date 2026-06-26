@@ -36,8 +36,10 @@ Open the dashboard and use **Time limits**:
 3. Select a period: day, week, or month.
 4. Select an action:
    - **Notify only**: sends one notification per limit period.
-   - **Warn on open**: sends the same limit notification when the site is opened after the limit is exceeded.
+   - **Warn on open**: redirects the tab to WebTime's local warning page after the limit is exceeded. The user can continue to the site; continuing hides the warning for 15 minutes or until the limit resets.
    - **Block site**: redirects the tab to WebTime's local block page after the limit is exceeded.
+
+The warning page shows the domain, configured limit, time already spent, reset time, a settings button, and a **Continue to site** button.
 
 The block page shows the blocked domain, configured limit, time already spent, reset time, a settings button, and, when strict mode is off, a temporary 15-minute bypass button.
 
@@ -64,7 +66,7 @@ Main stores:
 - `domainDays`: daily domain aggregates for day/week/month filters.
 - `pageDays`: daily page aggregates for day/week/month filters.
 - `limits`: configured domain limits.
-- `notifications`: markers that prevent repeated notifications in the same period.
+- `notifications`: markers that prevent repeated notifications and warning pages in the same short window.
 - `bypasses`: temporary per-domain block bypasses.
 - `meta`: small internal state for the active tracking session.
 
@@ -81,8 +83,10 @@ Export and import are available in the dashboard as JSON. Import replaces the cu
 - `shared/time.js`: period ranges, reset times, and duration formatting.
 - `shared/url.js`: URL/domain normalization and system-page filtering.
 - `shared/i18n.js`: helper for `chrome.i18n`.
+- `shared/limit-markers.js`: warning acknowledgement marker helpers.
 - `popup/*`: compact popup with total time, period filter, domains, and page expansion.
 - `options/*`: dashboard, search, tables, import/export, clearing, and limit settings.
+- `warning/*`: local warning page shown for exceeded warn-on-open limits.
 - `blocked/*`: local block page shown when a blocking limit is exceeded.
 - `_locales/*/messages.json`: translations for English, Russian, Portuguese, Spanish, Italian, German, and French.
 - `assets/icons/*`: extension PNG icons.

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>WebTime</title>
+    <link rel="stylesheet" href="warning.css">
+  </head>
+  <body>
+    <main class="warning-shell">
+      <section class="warning-panel">
+        <div class="mark" aria-hidden="true">!</div>
+        <h1 data-i18n="warningTitle">Time limit reached</h1>
+        <p data-i18n="warningLead">You have exceeded the configured WebTime limit for this site.</p>
+
+        <dl class="details">
+          <div>
+            <dt data-i18n="domain">Domain</dt>
+            <dd id="domainValue">-</dd>
+          </div>
+          <div>
+            <dt data-i18n="limit">Limit</dt>
+            <dd id="limitValue">-</dd>
+          </div>
+          <div>
+            <dt data-i18n="spentTime">Time spent</dt>
+            <dd id="spentValue">-</dd>
+          </div>
+          <div>
+            <dt data-i18n="resetTime">Resets at</dt>
+            <dd id="resetValue">-</dd>
+          </div>
+        </dl>
+
+        <div class="actions">
+          <button id="continueBtn" type="button" data-i18n="continueToSite">Continue to site</button>
+          <button id="settingsBtn" type="button" data-i18n="openSettings">Open settings</button>
+        </div>
+
+        <p class="note" data-i18n="warningContinueNote">Continuing hides this warning for 15 minutes or until the limit resets.</p>
+        <p id="statusMessage" class="status-message" role="status"></p>
+      </section>
+    </main>
+
+    <script type="module" src="warning.js"></script>
+  </body>
+</html>

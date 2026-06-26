@@ -1,4 +1,4 @@
-import { ACTIVE_SESSION_KEY, DB_NAME, DB_VERSION, STORES } from './constants.js';
+import { ACTIVE_SESSION_KEY, DB_NAME, DB_VERSION, MAX_TRACKING_GAP_MS, STORES } from './constants.js';
 import { getLimitPeriodRange, getPeriodRange, splitDurationByDay } from './time.js';
 
 let dbPromise;
@@ -16,7 +16,7 @@ export function openDb() {
         // pages: one aggregate row per normalized full URL, including query string.
         // domainDays/pageDays: daily aggregate rows for fast day/week/month filters.
         // limits: user-configured time limits by domain.
-        // notifications: period markers so the same limit notifies only once per reset window.
+        // notifications: period markers for notifications and warning acknowledgements.
         // bypasses: temporary per-domain block bypasses, stored locally only.
         // meta: small internal service-worker state, such as the active tracking session.
         if (!db.objectStoreNames.contains(STORES.domains)) {
@@ -116,6 +116,7 @@ export async function addTimeEntry(entry) {
   };
 
   for (const segment of segments) {
+    const segmentLastVisit = segment.lastVisitAt || segment.endedAt;
     domainRow.totalMs += segment.durationMs;
     domainRow.lastVisit = Math.max(domainRow.lastVisit || 0, segment.endedAt);
 
@@ -130,10 +131,10 @@ export async function addTimeEntry(entry) {
       date: segment.date,
       domain: entry.domain,
       totalMs: 0,
-      lastVisit: segment.endedAt
+      lastVisit: segmentLastVisit
     };
     domainDay.totalMs += segment.durationMs;
-    domainDay.lastVisit = Math.max(domainDay.lastVisit || 0, segment.endedAt);
+    domainDay.lastVisit = Math.max(domainDay.lastVisit || 0, segmentLastVisit);
 
     const pageDayId = `${segment.date}|${entry.url}`;
     let pageDay = await requestToPromise(pageDayStore.get(pageDayId));
@@ -143,10 +144,10 @@ export async function addTimeEntry(entry) {
       url: entry.url,
       domain: entry.domain,
       totalMs: 0,
-      lastVisit: segment.endedAt
+      lastVisit: segmentLastVisit
     };
     pageDay.totalMs += segment.durationMs;
-    pageDay.lastVisit = Math.max(pageDay.lastVisit || 0, segment.endedAt);
+    pageDay.lastVisit = Math.max(pageDay.lastVisit || 0, segmentLastVisit);
 
     await requestToPromise(domainDayStore.put(domainDay));
     await requestToPromise(pageDayStore.put(pageDay));
@@ -171,14 +172,12 @@ export async function getStats(period, options = '') {
     domains = (await getAll(STORES.domains)).map((row) => ({ ...row }));
     pages = (await getAll(STORES.pages)).map((row) => ({ ...row }));
   } else {
-    const [domainDays, pageDays, domainMetaRows, pageMetaRows] = await Promise.all([
+    const [domainDays, pageDays, pageMetaRows] = await Promise.all([
       getRowsByDateRange(STORES.domainDays, range.startKey, range.endKey),
       getRowsByDateRange(STORES.pageDays, range.startKey, range.endKey),
-      getAll(STORES.domains),
       getAll(STORES.pages)
     ]);
 
-    const domainMeta = new Map(domainMetaRows.map((row) => [row.domain, row]));
     const pageMeta = new Map(pageMetaRows.map((row) => [row.url, row]));
     const domainMap = new Map();
     const pageMap = new Map();
@@ -187,7 +186,7 @@ export async function getStats(period, options = '') {
       const current = domainMap.get(row.domain) || {
         domain: row.domain,
         totalMs: 0,
-        lastVisit: domainMeta.get(row.domain)?.lastVisit || row.lastVisit
+        lastVisit: row.lastVisit || 0
       };
       current.totalMs += row.totalMs || 0;
       current.lastVisit = Math.max(current.lastVisit || 0, row.lastVisit || 0);
@@ -201,7 +200,7 @@ export async function getStats(period, options = '') {
         domain: row.domain,
         title: meta.title || row.url,
         totalMs: 0,
-        lastVisit: meta.lastVisit || row.lastVisit
+        lastVisit: row.lastVisit || 0
       };
       current.totalMs += row.totalMs || 0;
       current.lastVisit = Math.max(current.lastVisit || 0, row.lastVisit || 0);
@@ -252,10 +251,14 @@ async function addLiveSessionToRows({ domains, pages, range }) {
   }
 
   const now = Date.now();
-  const segments = splitDurationByDay(session.startedAt, now).filter((segment) => (
+  const safeEnd = getSafeLiveSessionEnd(session, now);
+  const segments = splitDurationByDay(session.startedAt, safeEnd).filter((segment) => (
     range.allTime || (segment.date >= range.startKey && segment.date <= range.endKey)
   ));
   const liveMs = segments.reduce((sum, segment) => sum + segment.durationMs, 0);
+  const liveLastVisit = segments.reduce((max, segment) => (
+    Math.max(max, segment.lastVisitAt || segment.endedAt || 0)
+  ), 0);
 
   if (liveMs <= 0) {
     return;
@@ -266,12 +269,12 @@ async function addLiveSessionToRows({ domains, pages, range }) {
     domainRow = {
       domain: session.domain,
       totalMs: 0,
-      lastVisit: now
+      lastVisit: liveLastVisit
     };
     domains.push(domainRow);
   }
   domainRow.totalMs += liveMs;
-  domainRow.lastVisit = Math.max(domainRow.lastVisit || 0, now);
+  domainRow.lastVisit = Math.max(domainRow.lastVisit || 0, liveLastVisit);
 
   let pageRow = pages.find((row) => row.url === session.url);
   if (!pageRow) {
@@ -280,13 +283,28 @@ async function addLiveSessionToRows({ domains, pages, range }) {
       domain: session.domain,
       title: session.title || session.url,
       totalMs: 0,
-      lastVisit: now
+      lastVisit: liveLastVisit
     };
     pages.push(pageRow);
   }
   pageRow.totalMs += liveMs;
   pageRow.title = session.title || pageRow.title;
-  pageRow.lastVisit = Math.max(pageRow.lastVisit || 0, now);
+  pageRow.lastVisit = Math.max(pageRow.lastVisit || 0, liveLastVisit);
+}
+
+function getSafeLiveSessionEnd(session, now) {
+  const startedAt = Number(session.startedAt);
+  const lastSeenAt = Number(session.lastSeenAt || startedAt);
+
+  if (!Number.isFinite(startedAt)) {
+    return 0;
+  }
+
+  if (Number.isFinite(lastSeenAt) && now - lastSeenAt > MAX_TRACKING_GAP_MS) {
+    return Math.max(startedAt, lastSeenAt);
+  }
+
+  return now;
 }
 
 export async function getDomainUsage(domain, period, now = new Date()) {

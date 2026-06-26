@@ -112,6 +112,7 @@ export function splitDurationByDay(startMs, endMs) {
     segments.push({
       date: dateKeyFromMs(cursor),
       durationMs: segmentEnd - cursor,
+      lastVisitAt: Math.max(cursor, segmentEnd - 1),
       endedAt: segmentEnd
     });
 

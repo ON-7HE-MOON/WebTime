@@ -1,4 +1,5 @@
 import { LIMIT_ACTIONS, TEMP_BYPASS_MS } from '../shared/constants.js';
+import { getWarningMarkerId, isActiveWarningMarker } from '../shared/limit-markers.js';
 import {
   clearExpiredBypasses,
   getBypass,
@@ -56,31 +57,41 @@ export async function enforceLimitForTab(tabId, rawUrl) {
   const exceededLimits = await notifyExceededLimitsForDomain(domain);
   const blockingLimit = exceededLimits.find((item) => item.limit.action === LIMIT_ACTIONS.block);
 
-  if (!blockingLimit) {
+  if (blockingLimit) {
+    const strictModeEnabled = await getStrictModeEnabled();
+    const bypass = strictModeEnabled ? null : await getBypass(domain);
+    if (bypass?.until > Date.now()) {
+      return false;
+    }
+
+    const blockedUrl = chrome.runtime.getURL(
+      `blocked/blocked.html?domain=${encodeURIComponent(domain)}`
+      + `&limitId=${encodeURIComponent(blockingLimit.limit.id)}`
+      + `&target=${encodeURIComponent(rawUrl)}`
+    );
+
+    await redirectTab(tabId, blockedUrl, 'WebTime could not redirect blocked tab:');
+    return true;
+  }
+
+  const warningLimit = exceededLimits.find((item) => item.limit.action === LIMIT_ACTIONS.warn);
+  if (!warningLimit) {
     return false;
   }
 
-  const strictModeEnabled = await getStrictModeEnabled();
-  const bypass = strictModeEnabled ? null : await getBypass(domain);
-  if (bypass?.until > Date.now()) {
+  const markerId = getWarningMarkerId(warningLimit.limit.id, warningLimit.periodId);
+  const warningMarker = await getNotificationMarker(markerId);
+  if (isActiveWarningMarker(warningMarker, warningLimit.periodId)) {
     return false;
   }
 
-  const blockedUrl = chrome.runtime.getURL(
-    `blocked/blocked.html?domain=${encodeURIComponent(domain)}`
-    + `&limitId=${encodeURIComponent(blockingLimit.limit.id)}`
+  const warningUrl = chrome.runtime.getURL(
+    `warning/warning.html?domain=${encodeURIComponent(domain)}`
+    + `&limitId=${encodeURIComponent(warningLimit.limit.id)}`
     + `&target=${encodeURIComponent(rawUrl)}`
   );
 
-  await new Promise((resolve) => {
-    chrome.tabs.update(tabId, { url: blockedUrl }, () => {
-      if (chrome.runtime.lastError) {
-        console.warn('WebTime could not redirect blocked tab:', chrome.runtime.lastError.message);
-      }
-      resolve();
-    });
-  });
-
+  await redirectTab(tabId, warningUrl, 'WebTime could not redirect warning tab:');
   return true;
 }
 
@@ -127,5 +138,16 @@ async function notifyLimitExceeded(exceeded) {
     domain: exceeded.limit.domain,
     periodId: exceeded.periodId,
     sentAt: Date.now()
+  });
+}
+
+async function redirectTab(tabId, url, warningPrefix) {
+  await new Promise((resolve) => {
+    chrome.tabs.update(tabId, { url }, () => {
+      if (chrome.runtime.lastError) {
+        console.warn(warningPrefix, chrome.runtime.lastError.message);
+      }
+      resolve();
+    });
   });
 }

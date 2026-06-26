@@ -1,0 +1,142 @@
+:root {
+  color-scheme: light;
+  --bg: #f7f8fb;
+  --surface: #ffffff;
+  --text: #1f242d;
+  --muted: #667085;
+  --line: #dce4eb;
+  --accent: #217a6b;
+  --warn: #a35412;
+  --warn-soft: #fff5e8;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  min-height: 100vh;
+  margin: 0;
+  color: var(--text);
+  background: var(--bg);
+  font: 15px/1.5 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+button {
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--text);
+  background: var(--surface);
+  font: inherit;
+  cursor: pointer;
+}
+
+button:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.warning-shell {
+  display: grid;
+  min-height: 100vh;
+  place-items: center;
+  padding: 24px;
+}
+
+.warning-panel {
+  width: min(560px, 100%);
+  padding: 28px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.mark {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--warn);
+  background: var(--warn-soft);
+  font-size: 24px;
+  font-weight: 800;
+}
+
+h1 {
+  margin: 18px 0 6px;
+  font-size: clamp(26px, 5vw, 38px);
+  letter-spacing: 0;
+}
+
+p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.details {
+  display: grid;
+  gap: 10px;
+  margin: 24px 0;
+}
+
+.details div {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid #edf1f4;
+}
+
+dt {
+  color: var(--muted);
+  font-weight: 650;
+}
+
+dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-weight: 700;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+#continueBtn {
+  color: #fff;
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.note {
+  margin-top: 14px;
+  font-size: 13px;
+}
+
+.status-message {
+  min-height: 22px;
+  margin-top: 14px;
+  color: var(--warn);
+}
+
+@media (max-width: 560px) {
+  .warning-panel {
+    padding: 22px;
+  }
+
+  .details div {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+}

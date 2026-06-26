@@ -37,4 +37,6 @@ export const LIMIT_ACTIONS = Object.freeze({
 export const ACTIVE_SESSION_KEY = 'activeSession';
 export const TRACKING_ALARM_NAME = 'webtime-tracking-tick';
 export const IDLE_TIMEOUT_SECONDS = 60;
+export const MAX_TRACKING_GAP_MS = 2 * 60 * 1000;
+export const WARNING_SNOOZE_MS = 15 * 60 * 1000;
 export const TEMP_BYPASS_MS = 15 * 60 * 1000;
