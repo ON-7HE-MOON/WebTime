@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>WebTime</title>
+    <link rel="stylesheet" href="blocked.css">
+  </head>
+  <body>
+    <main class="blocked-shell">
+      <section class="blocked-panel">
+        <div class="mark" aria-hidden="true">!</div>
+        <h1 data-i18n="blockedTitle">Site blocked</h1>
+        <p data-i18n="blockedLead">The configured WebTime limit has been exceeded.</p>
+
+        <dl class="details">
+          <div>
+            <dt data-i18n="domain">Domain</dt>
+            <dd id="domainValue">-</dd>
+          </div>
+          <div>
+            <dt data-i18n="limit">Limit</dt>
+            <dd id="limitValue">-</dd>
+          </div>
+          <div>
+            <dt data-i18n="spentTime">Time spent</dt>
+            <dd id="spentValue">-</dd>
+          </div>
+          <div>
+            <dt data-i18n="resetTime">Resets at</dt>
+            <dd id="resetValue">-</dd>
+          </div>
+        </dl>
+
+        <div class="actions">
+          <button id="settingsBtn" type="button" data-i18n="openSettings">Open settings</button>
+          <button id="bypassBtn" type="button" data-i18n="allow15Minutes">Allow 15 minutes</button>
+        </div>
+
+        <p id="strictModeNote" class="strict-note" data-i18n="strictModeBlockedNote">Strict mode is on. Temporary unblock is available only after disabling strict mode in settings.</p>
+        <p id="statusMessage" class="status-message" role="status"></p>
+      </section>
+    </main>
+
+    <script type="module" src="blocked.js"></script>
+  </body>
+</html>

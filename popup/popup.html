@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>WebTime</title>
+    <link rel="stylesheet" href="popup.css">
+  </head>
+  <body>
+    <main class="popup-shell">
+      <header class="popup-header">
+        <div>
+          <h1 data-i18n="appName">WebTime</h1>
+          <p id="periodLabel">Today</p>
+        </div>
+        <div class="header-actions">
+          <button class="icon-button" id="openDashboard" type="button" data-i18n-title="openStatsDashboard" aria-label="Dashboard">
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <path d="M4 19V5"></path>
+              <path d="M4 19h16"></path>
+              <path d="m7 15 4-4 3 3 5-7"></path>
+            </svg>
+          </button>
+          <button class="icon-button" id="openPopupSettings" type="button" data-i18n-title="openPopupSettings" aria-label="Settings">
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z"></path>
+              <path d="M19.4 15a1.8 1.8 0 0 0 .36 1.98l.04.04a2.1 2.1 0 0 1-2.98 2.98l-.04-.04a1.8 1.8 0 0 0-1.98-.36 1.8 1.8 0 0 0-1.1 1.66V21a2.1 2.1 0 0 1-4.2 0v-.06A1.8 1.8 0 0 0 8.4 19.3a1.8 1.8 0 0 0-1.98.36l-.04.04A2.1 2.1 0 0 1 3.4 16.7l.04-.04A1.8 1.8 0 0 0 3.8 14.7a1.8 1.8 0 0 0-1.66-1.1H2a2.1 2.1 0 0 1 0-4.2h.06A1.8 1.8 0 0 0 3.7 8.3a1.8 1.8 0 0 0-.36-1.98l-.04-.04A2.1 2.1 0 0 1 6.28 3.3l.04.04A1.8 1.8 0 0 0 8.3 3.7a1.8 1.8 0 0 0 1.1-1.66V2a2.1 2.1 0 0 1 4.2 0v.06A1.8 1.8 0 0 0 14.7 3.7a1.8 1.8 0 0 0 1.98-.36l.04-.04A2.1 2.1 0 0 1 19.7 6.28l-.04.04A1.8 1.8 0 0 0 19.3 8.3a1.8 1.8 0 0 0 1.66 1.1H21a2.1 2.1 0 0 1 0 4.2h-.06A1.8 1.8 0 0 0 19.4 15Z"></path>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <section id="statsView" class="popup-view active">
+        <section class="total-block">
+          <span data-i18n="totalTime">Total time</span>
+          <strong id="totalTime">0 sec</strong>
+        </section>
+
+        <nav class="period-tabs" aria-label="Period">
+          <button type="button" data-period="today" data-i18n="periodToday">Today</button>
+          <button type="button" data-period="yesterday" data-i18n="periodYesterday">Yesterday</button>
+          <button type="button" data-period="thisWeek" data-i18n="periodThisWeek">This week</button>
+          <button type="button" data-period="lastWeek" data-i18n="periodLastWeek">Last week</button>
+          <button type="button" data-period="thisMonth" data-i18n="periodThisMonth">This month</button>
+          <button type="button" data-period="customDate" data-i18n="periodCustomDate">Date</button>
+          <button type="button" data-period="allTime" data-i18n="periodAllTime">All time</button>
+        </nav>
+
+        <label id="dateFilter" class="date-filter">
+          <span data-i18n="specificDate">Specific date</span>
+          <input id="customDateInput" type="date">
+        </label>
+
+        <section>
+          <div class="section-heading">
+            <h2 data-i18n="domainsTitle">Domains</h2>
+          </div>
+          <div id="domainList" class="domain-list"></div>
+        </section>
+      </section>
+
+      <section id="settingsView" class="popup-view">
+        <section class="settings-panel">
+          <h2 data-i18n="settingsTitle">Settings</h2>
+          <label class="settings-field">
+            <span data-i18n="languageLabel">Language</span>
+            <select id="languageSelect">
+              <option value="auto" data-i18n="languageAuto">Automatic</option>
+              <option value="en" data-i18n="languageEnglish">English</option>
+              <option value="ru" data-i18n="languageRussian">Russian</option>
+              <option value="pt" data-i18n="languagePortuguese">Portuguese</option>
+              <option value="es" data-i18n="languageSpanish">Spanish</option>
+              <option value="it" data-i18n="languageItalian">Italian</option>
+              <option value="de" data-i18n="languageGerman">German</option>
+              <option value="fr" data-i18n="languageFrench">French</option>
+            </select>
+          </label>
+          <label class="toggle-field">
+            <input id="strictModeToggle" type="checkbox">
+            <span>
+              <strong data-i18n="strictModeTitle">Strict mode</strong>
+              <small data-i18n="strictModeDescription">Hide temporary unblock buttons while site blocking is active.</small>
+            </span>
+          </label>
+          <p id="popupStatus" class="popup-status" role="status"></p>
+        </section>
+      </section>
+    </main>
+
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>

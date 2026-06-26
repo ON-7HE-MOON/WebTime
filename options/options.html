@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>WebTime Dashboard</title>
+    <link rel="stylesheet" href="options.css">
+  </head>
+  <body>
+    <main class="dashboard">
+      <header class="topbar">
+        <div>
+          <h1 data-i18n="dashboardTitle">WebTime dashboard</h1>
+          <p data-i18n="privacyLocalOnly">All data stays on this computer.</p>
+        </div>
+        <div class="topbar-actions">
+          <button id="exportBtn" type="button" data-i18n="exportJson">Export JSON</button>
+          <button id="importBtn" type="button" data-i18n="importJson">Import JSON</button>
+          <button id="clearBtn" class="danger" type="button" data-i18n="clearStats">Clear statistics</button>
+          <input id="importFile" type="file" accept="application/json,.json" hidden>
+        </div>
+      </header>
+
+      <section class="toolbar" aria-label="Filters">
+        <div class="period-control">
+          <div class="period-tabs">
+            <button type="button" data-period="today" data-i18n="periodToday">Today</button>
+            <button type="button" data-period="yesterday" data-i18n="periodYesterday">Yesterday</button>
+            <button type="button" data-period="thisWeek" data-i18n="periodThisWeek">This week</button>
+            <button type="button" data-period="lastWeek" data-i18n="periodLastWeek">Last week</button>
+            <button type="button" data-period="thisMonth" data-i18n="periodThisMonth">This month</button>
+            <button type="button" data-period="customDate" data-i18n="periodCustomDate">Date</button>
+            <button type="button" data-period="allTime" data-i18n="periodAllTime">All time</button>
+          </div>
+          <label id="dateField" class="date-field">
+            <span data-i18n="specificDate">Specific date</span>
+            <input id="customDateInput" type="date">
+          </label>
+        </div>
+        <div class="toolbar-fields">
+          <label class="search-field">
+            <span data-i18n="searchLabel">Search</span>
+            <input id="searchInput" type="search" data-i18n-placeholder="searchPlaceholder" placeholder="Domain or URL">
+          </label>
+        </div>
+      </section>
+
+      <section class="summary-band">
+        <div>
+          <span data-i18n="totalTime">Total time</span>
+          <strong id="totalTime">0 sec</strong>
+        </div>
+        <div>
+          <span data-i18n="domainsTitle">Domains</span>
+          <strong id="domainCount">0</strong>
+        </div>
+        <div>
+          <span data-i18n="pagesTitle">Pages</span>
+          <strong id="pageCount">0</strong>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-heading">
+          <h2 data-i18n="domainTable">Domain table</h2>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th data-i18n="domain">Domain</th>
+                <th data-i18n="time">Time</th>
+                <th data-i18n="lastVisit">Last visit</th>
+              </tr>
+            </thead>
+            <tbody id="domainTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-heading">
+          <h2 data-i18n="pageTable">Page table</h2>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th data-i18n="title">Title</th>
+                <th data-i18n="url">URL</th>
+                <th data-i18n="domain">Domain</th>
+                <th data-i18n="time">Time</th>
+                <th data-i18n="lastVisit">Last visit</th>
+              </tr>
+            </thead>
+            <tbody id="pageTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel limits-panel">
+        <div class="panel-heading">
+          <h2 data-i18n="limitSettings">Time limits</h2>
+        </div>
+
+        <form id="limitForm" class="limit-form">
+          <label>
+            <span data-i18n="domain">Domain</span>
+            <input id="limitDomain" type="text" required data-i18n-placeholder="limitDomainPlaceholder" placeholder="youtube.com">
+          </label>
+          <label>
+            <span data-i18n="amount">Amount</span>
+            <input id="limitAmount" type="number" required min="1" step="1" value="60">
+          </label>
+          <label>
+            <span data-i18n="unit">Unit</span>
+            <select id="limitUnit">
+              <option value="minutes" data-i18n="unitMinutes">Minutes</option>
+              <option value="hours" data-i18n="unitHours">Hours</option>
+            </select>
+          </label>
+          <label>
+            <span data-i18n="period">Period</span>
+            <select id="limitPeriod">
+              <option value="day" data-i18n="periodDay">Day</option>
+              <option value="week" data-i18n="periodWeek">Week</option>
+              <option value="month" data-i18n="periodMonth">Month</option>
+            </select>
+          </label>
+          <label>
+            <span data-i18n="action">Action</span>
+            <select id="limitAction">
+              <option value="notify" data-i18n="actionNotify">Notify only</option>
+              <option value="warn" data-i18n="actionWarn">Warn on open</option>
+              <option value="block" data-i18n="actionBlock">Block site</option>
+            </select>
+          </label>
+          <button type="submit" data-i18n="addLimit">Add limit</button>
+        </form>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th data-i18n="domain">Domain</th>
+                <th data-i18n="limit">Limit</th>
+                <th data-i18n="period">Period</th>
+                <th data-i18n="action">Action</th>
+                <th data-i18n="actions">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="limitsTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <p id="statusMessage" class="status-message" role="status"></p>
+    </main>
+
+    <script type="module" src="options.js"></script>
+  </body>
+</html>
